@@ -44,18 +44,21 @@ RETURNS TABLE(slot TEXT) AS $$
     JOIN barberpro_services sv ON sv.id = a.service_id
     WHERE a.time::date = p_day
       AND a.status NOT IN ('cancelado', 'faltou')
-
-    UNION ALL
-
-    SELECT
-      b.block_start AS start_time,
-      EXTRACT(EPOCH FROM (b.block_end - b.block_start)) / 60 AS dur
-    FROM barberpro_blocks b
-    WHERE b.block_start::date = p_day
-  ) sub,
+  ) apt,
   LATERAL generate_series(
-    sub.start_time,
-    sub.start_time + (sub.dur - 1) * INTERVAL '1 minute',
+    apt.start_time,
+    apt.start_time + (apt.dur - 1) * INTERVAL '1 minute',
     INTERVAL '30 minutes'
   ) AS t
+
+  UNION
+
+  SELECT TO_CHAR(s, 'HH24:MI')
+  FROM barberpro_blocks b,
+       generate_series(
+         b.day::timestamp + b.start_time,
+         b.day::timestamp + b.end_time - INTERVAL '30 minutes',
+         INTERVAL '30 minutes'
+       ) s
+  WHERE b.day = p_day
 $$ LANGUAGE sql STABLE;
