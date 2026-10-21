@@ -31,6 +31,7 @@ import { BlocksModal } from './blocks-modal'
 import { RecurringModal } from './recurring-modal'
 import { deleteBlock, getBlocksByDay, type Block } from '@/lib/supabase-blocks'
 import { RowActionsMenu } from './row-actions-menu'
+import { CloseAppointmentModal } from '@/components/agenda/close-appointment-modal'
 import { cn } from '@/lib/utils'
 
 const tabDefs = [
@@ -62,6 +63,7 @@ export function Agenda({ date: dateProp, onDateChange }: AgendaProps) {
   const [creating, setCreating] = useState(false)
   const [blocking, setBlocking] = useState(false)
   const [managingFixed, setManagingFixed] = useState(false)
+  const [closingSlot, setClosingSlot] = useState<AgendaSlot | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [blocks, setBlocks] = useState<Block[]>([])
 
@@ -259,6 +261,14 @@ export function Agenda({ date: dateProp, onDateChange }: AgendaProps) {
           date={date}
           onClose={() => setBlocking(false)}
           onChanged={() => setReloadKey((k) => k + 1)}
+        />
+      )}
+
+      {closingSlot && (
+        <CloseAppointmentModal
+          slot={closingSlot}
+          onClose={() => setClosingSlot(null)}
+          onDone={() => setReloadKey((k) => k + 1)}
         />
       )}
 
@@ -486,6 +496,7 @@ export function Agenda({ date: dateProp, onDateChange }: AgendaProps) {
                       <RowActionsMenu
                         slot={a}
                         onChangeStatus={handleChangeStatus}
+                        onCloseAppointment={(s) => setClosingSlot(s)}
                         className="size-10"
                       />
                     </div>
@@ -641,7 +652,7 @@ export function Agenda({ date: dateProp, onDateChange }: AgendaProps) {
                         >
                           <CalendarClock className="size-4" />
                         </button>
-                        <RowActionsMenu slot={a} onChangeStatus={handleChangeStatus} />
+                        <RowActionsMenu slot={a} onChangeStatus={handleChangeStatus} onCloseAppointment={(s) => setClosingSlot(s)} />
                       </div>
                     </td>
                   </tr>

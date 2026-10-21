@@ -25,9 +25,12 @@ export async function getAgendaSlots(): Promise<AgendaSlot[]> {
         notes,
         is_club_visit,
         recurring_id,
+        duration_override,
+        service_id,
+        addon_service_id,
+        addon_price,
         barberpro_clients (name, phone),
-        barberpro_services!service_id (name, duration, price, price_from),
-        addon_price
+        barberpro_services!service_id (name, duration, price, price_from)
       `)
       .order('time', { ascending: true })
 
@@ -39,18 +42,29 @@ export async function getAgendaSlots(): Promise<AgendaSlot[]> {
       return []
     }
 
-    const slots: AgendaSlot[] = appointments.map((apt: any) => ({
-      id: apt.id,
-      time: new Date(apt.time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-      client: apt.barberpro_clients?.name || 'Cliente desconhecido',
-      service: apt.barberpro_services?.name || 'Serviço desconhecido',
-      duration: `${apt.barberpro_services?.duration || 0} min`,
-      price: apt.is_club_visit ? (apt.addon_price || 0) : ((apt.barberpro_services?.price || 0) + (apt.addon_price || 0)),
-      status: apt.status,
-      available: false,
-      notes: apt.notes || '',
-      isRecurring: Boolean(apt.recurring_id),
-    }))
+    const slots: AgendaSlot[] = appointments.map((apt: any) => {
+      const serviceDuration = apt.barberpro_services?.duration || 0
+      const effectiveDuration = apt.duration_override ?? serviceDuration
+      return {
+        id: apt.id,
+        time: new Date(apt.time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        client: apt.barberpro_clients?.name || 'Cliente desconhecido',
+        service: apt.barberpro_services?.name || 'Serviço desconhecido',
+        duration: `${effectiveDuration} min`,
+        price: apt.is_club_visit ? (apt.addon_price || 0) : ((apt.barberpro_services?.price || 0) + (apt.addon_price || 0)),
+        status: apt.status,
+        available: false,
+        notes: apt.notes || '',
+        isRecurring: Boolean(apt.recurring_id),
+        serviceId: apt.service_id,
+        addonServiceId: apt.addon_service_id,
+        durationMinutes: effectiveDuration,
+        durationOverride: apt.duration_override,
+        servicePrice: apt.barberpro_services?.price || 0,
+        isClubVisit: Boolean(apt.is_club_visit),
+        addonPrice: apt.addon_price || 0,
+      }
+    })
 
     return slots
   } catch (error) {
@@ -72,9 +86,12 @@ export async function getAgendaSlotsByDate(date: Date): Promise<AgendaSlot[]> {
       notes,
       is_club_visit,
       recurring_id,
+      duration_override,
+      service_id,
+      addon_service_id,
+      addon_price,
       barberpro_clients (name, phone),
       barberpro_services!service_id (name, duration, price, price_from),
-      addon_price,
       addon_service:barberpro_services!addon_service_id (name)
     `)
     .gte('time', toLocalWallClock(start))
@@ -89,19 +106,30 @@ export async function getAgendaSlotsByDate(date: Date): Promise<AgendaSlot[]> {
     return []
   }
 
-  return appointments.map((apt: any) => ({
-    id: apt.id,
-    time: new Date(apt.time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-    client: apt.barberpro_clients?.name || 'Cliente desconhecido',
-    service: apt.barberpro_services?.name || 'Serviço desconhecido',
-    addonService: apt.addon_service?.name || null,
-    duration: `${apt.barberpro_services?.duration || 0} min`,
-    price: apt.is_club_visit ? (apt.addon_price || 0) : ((apt.barberpro_services?.price || 0) + (apt.addon_price || 0)),
-    status: apt.status,
-    available: false,
-    notes: apt.notes || '',
-    isRecurring: Boolean(apt.recurring_id),
-  }))
+  return appointments.map((apt: any) => {
+    const serviceDuration = apt.barberpro_services?.duration || 0
+    const effectiveDuration = apt.duration_override ?? serviceDuration
+    return {
+      id: apt.id,
+      time: new Date(apt.time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      client: apt.barberpro_clients?.name || 'Cliente desconhecido',
+      service: apt.barberpro_services?.name || 'Serviço desconhecido',
+      addonService: apt.addon_service?.name || null,
+      duration: `${effectiveDuration} min`,
+      price: apt.is_club_visit ? (apt.addon_price || 0) : ((apt.barberpro_services?.price || 0) + (apt.addon_price || 0)),
+      status: apt.status,
+      available: false,
+      notes: apt.notes || '',
+      isRecurring: Boolean(apt.recurring_id),
+      serviceId: apt.service_id,
+      addonServiceId: apt.addon_service_id,
+      durationMinutes: effectiveDuration,
+      durationOverride: apt.duration_override,
+      servicePrice: apt.barberpro_services?.price || 0,
+      isClubVisit: Boolean(apt.is_club_visit),
+      addonPrice: apt.addon_price || 0,
+    }
+  })
 }
 
 export async function updateClient(
@@ -223,6 +251,37 @@ export async function getDashboardKpis() {
     revenue,
     totalClients: totalClients || 0,
   }
+}
+
+/**
+ * Fecha a comanda: atualiza serviço, addon, duração e marca como concluído.
+ * Chamado pelo modal de fechamento em vez do simples updateAppointmentStatus.
+ */
+export async function closeAppointment(params: {
+  id: string
+  serviceId: string
+  addonServiceId: string | null
+  addonRemoved: boolean
+  durationOverride: number | null
+  addonPrice: number
+}): Promise<void> {
+  const { error } = await supabase
+    .from('barberpro_appointments')
+    .update({
+      service_id: params.serviceId,
+      addon_service_id: params.addonRemoved ? null : params.addonServiceId,
+      addon_removed: params.addonRemoved,
+      duration_override: params.durationOverride,
+      addon_price: params.addonRemoved ? 0 : params.addonPrice,
+      status: 'concluido',
+    })
+    .eq('id', params.id)
+
+  if (error) {
+    throw new Error(`Erro ao fechar comanda: ${error.message}`)
+  }
+
+  notifyDataChanged()
 }
 
 export async function createPublicAppointment(params: {

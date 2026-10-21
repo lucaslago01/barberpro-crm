@@ -50,4 +50,17 @@ export interface AgendaSlot {
   available?: boolean
   notes?: string
   isRecurring?: boolean
+  /** IDs para o modal de fechamento de comanda */
+  serviceId?: string
+  addonServiceId?: string | null
+  /** Duração em minutos (número puro, sem formatação) */
+  durationMinutes?: number
+  /** Override de duração para este agendamento específico */
+  durationOverride?: number | null
+  /** Preço do serviço principal (sem addon) */
+  servicePrice?: number
+  /** Se é visita de clube */
+  isClubVisit?: boolean
+  /** Preço do addon */
+  addonPrice?: number
 }

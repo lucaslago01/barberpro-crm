@@ -22,10 +22,12 @@ const actions: {
 export function RowActionsMenu({
   slot,
   onChangeStatus,
+  onCloseAppointment,
   className,
 }: {
   slot: AgendaSlot
   onChangeStatus: (id: string, status: AppointmentStatus) => Promise<void> | void
+  onCloseAppointment?: (slot: AgendaSlot) => void
   className?: string
 }) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
@@ -57,6 +59,11 @@ export function RowActionsMenu({
 
   async function choose(status: AppointmentStatus) {
     setPos(null)
+    // "Concluir" abre o modal de fechamento de comanda
+    if (status === 'concluido' && onCloseAppointment) {
+      onCloseAppointment(slot)
+      return
+    }
     // Confirmação própria: o alerta do navegador é bloqueado em alguns apps
     if (status === 'cancelado' || status === 'faltou') {
       setConfirming(status)

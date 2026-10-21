@@ -21,6 +21,7 @@ import { AgendaStatusBadge } from '@/components/dashboard/badges'
 import { NewAppointmentModal } from '@/components/dashboard/new-appointment-modal'
 import { RecurringModal } from '@/components/dashboard/recurring-modal'
 import { RescheduleModal } from '@/components/dashboard/reschedule-modal'
+import { CloseAppointmentModal } from './close-appointment-modal'
 import { DaySummary, DaySummaryCompact } from './day-summary'
 import {
   agendaFilters,
@@ -36,6 +37,7 @@ interface AgendaViewProps {
   onReload?: () => void
   onUpdateStatus?: (id: string, status: AgendaStatus) => void
   onUpdateNotes?: (id: string, notes: string) => void
+  onCloseAppointment?: (slot: AgendaSlot) => void
 }
 
 const currency = new Intl.NumberFormat('pt-BR', {
@@ -196,6 +198,7 @@ function TimelineRow({
   onEdit,
   onReschedule,
   onSchedule,
+  onClose,
 }: {
   slot: AgendaSlot
   last: boolean
@@ -203,6 +206,7 @@ function TimelineRow({
   onEdit?: (slot: AgendaSlot) => void
   onReschedule?: (slot: AgendaSlot) => void
   onSchedule?: (slot: AgendaSlot) => void
+  onClose?: (slot: AgendaSlot) => void
 }) {
   const muted = slot.status === 'cancelado' || slot.status === 'faltou'
   const canReschedule = slot.status === 'agendado' || slot.status === 'confirmado'
@@ -291,11 +295,11 @@ function TimelineRow({
                   onClick={() => onReschedule?.(slot)}
                 />
                 <IconAction
-                  label="Marcar como concluído"
+                  label="Fechar comanda"
                   icon={Check}
                   tone="success"
                   disabled={slot.status === 'concluido'}
-                  onClick={() => onUpdateStatus?.(slot.id, 'concluido')}
+                  onClick={() => onClose?.(slot)}
                 />
                 <IconAction
                   label="Marcar como faltou"
@@ -489,6 +493,7 @@ function MobileAppointmentCard({
   onUpdateStatus,
   onEdit,
   onReschedule,
+  onClose,
 }: {
   slot: AgendaSlot
   conflictWith?: string
@@ -497,6 +502,7 @@ function MobileAppointmentCard({
   onUpdateStatus?: (id: string, status: AgendaStatus) => void
   onEdit?: (slot: AgendaSlot) => void
   onReschedule?: (slot: AgendaSlot) => void
+  onClose?: (slot: AgendaSlot) => void
 }) {
   const muted = slot.status === 'cancelado' || slot.status === 'faltou'
   const canReschedule = slot.status === 'agendado' || slot.status === 'confirmado'
@@ -571,12 +577,12 @@ function MobileAppointmentCard({
           )}
           <div className="grid grid-cols-2 gap-2">
             <ActionButton
-              label="Concluir atendimento"
+              label="Fechar comanda"
               icon={Check}
               tone="success"
               className="col-span-2"
               disabled={slot.status === 'concluido'}
-              onClick={() => onUpdateStatus?.(slot.id, 'concluido')}
+              onClick={() => onClose?.(slot)}
             />
             <ActionButton
               label="Reagendar"
@@ -661,6 +667,7 @@ export function AgendaView({
   const [internalDate, setInternalDate] = useState(() => new Date())
   const [editingSlot, setEditingSlot] = useState<AgendaSlot | null>(null)
   const [reschedulingSlot, setReschedulingSlot] = useState<AgendaSlot | null>(null)
+  const [closingSlot, setClosingSlot] = useState<AgendaSlot | null>(null)
   const [creating, setCreating] = useState(false)
   const [creatingTime, setCreatingTime] = useState<string | undefined>()
   const [managingFixed, setManagingFixed] = useState(false)
@@ -736,6 +743,14 @@ export function AgendaView({
             setPendingAction(null)
             setExpandedId(null)
           }}
+        />
+      )}
+
+      {closingSlot && (
+        <CloseAppointmentModal
+          slot={closingSlot}
+          onClose={() => setClosingSlot(null)}
+          onDone={() => onReload?.()}
         />
       )}
 
@@ -893,6 +908,7 @@ export function AgendaView({
                     onUpdateStatus={(_id, status) => requestStatus(item.slot, status)}
                     onEdit={(s) => setEditingSlot(s)}
                     onReschedule={(s) => setReschedulingSlot(s)}
+                    onClose={(s) => setClosingSlot(s)}
                   />
                 ),
               )}
@@ -911,6 +927,7 @@ export function AgendaView({
                     setCreatingTime(s.time)
                     setCreating(true)
                   }}
+                  onClose={(s) => setClosingSlot(s)}
                 />
               ))}
             </ol>
