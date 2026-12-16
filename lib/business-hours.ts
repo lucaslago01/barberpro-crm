@@ -1,8 +1,8 @@
 // Horário de funcionamento da barbearia (0 = domingo, 1 = segunda, ... 6 = sábado)
-// open/close em horas cheias. Domingo e segunda ficam fechados.
+// open/close em horas cheias. Só domingo fica fechado.
 const HOURS: Record<number, { open: number; close: number } | null> = {
   0: null,
-  1: null,
+  1: { open: 9, close: 20 },
   2: { open: 9, close: 20 },
   3: { open: 9, close: 20 },
   4: { open: 9, close: 20 },
